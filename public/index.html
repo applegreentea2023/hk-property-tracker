@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>香港樓盤及八大指數追蹤空間 · 青衣三房以上 24H 實盤監察</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-kicker">HK PROPERTY MONITOR · TSING YI 3+ BEDROOMS</div>
+        <h1>香港樓價八大指數 &amp; 青衣三房以上 24 小時實盤空間</h1>
+      </div>
+      <div class="topbar-actions">
+        <div class="schedule-pill">
+          <span class="pulse-dot"></span>
+          <span>每日 <strong>09:00</strong> &amp; <strong>18:00</strong> HKT 自動更新</span>
+          <span class="divider">|</span>
+          <span id="countdownText">計算下次更新…</span>
+        </div>
+        <div class="updated-meta">
+          <span>最後更新：</span>
+          <strong id="lastUpdatedText">載入中…</strong>
+        </div>
+        <button id="refreshBtn" class="btn-primary" type="button">
+          <span class="btn-icon">↻</span>
+          <span id="refreshBtnLabel">立即更新</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- Top KPI Strip -->
+    <section class="kpi-strip" aria-label="市場及盤源概覽">
+      <article class="kpi-card">
+        <div class="kpi-label">最新 CCL 領先指數</div>
+        <div class="kpi-value-row">
+          <span id="kpiCclValue" class="kpi-value mono">--</span>
+          <span id="kpiCclDelta" class="kpi-delta">--</span>
+        </div>
+        <div id="kpiCclDate" class="kpi-sub">每週五公佈</div>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-label">過去 24 小時青衣 3 房+ 盤源</div>
+        <div class="kpi-value-row">
+          <span id="kpiTotalListings" class="kpi-value mono">--</span>
+          <span class="kpi-unit">個放盤</span>
+        </div>
+        <div id="kpiSourceBreakdown" class="kpi-sub">28Hse · 中原 · 美聯</div>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-label">真盤 vs 釣魚盤偵測</div>
+        <div class="kpi-value-row kpi-auth-row">
+          <span class="auth-chip genuine"><strong id="kpiGenuine">0</strong> 真盤</span>
+          <span class="auth-chip caution"><strong id="kpiCaution">0</strong> 待核實</span>
+          <span class="auth-chip fishing"><strong id="kpiFishing">0</strong> 疑似釣魚</span>
+        </div>
+        <div id="kpiHelperCount" class="kpi-sub">含工人房盤源統計中…</div>
+      </article>
+      <article class="kpi-card">
+        <div class="kpi-label">青衣私樓 3 房+ 實用中位呎價</div>
+        <div class="kpi-value-row">
+          <span id="kpiMedianPsf" class="kpi-value mono">--</span>
+          <span class="kpi-unit">/ 呎</span>
+        </div>
+        <div class="kpi-sub">跨平台實盤即時中位數</div>
+      </article>
+    </section>
+
+    <!-- Section 1: 8-Index Unified Trend Chart -->
+    <section class="panel" id="indicesSection">
+      <div class="panel-header">
+        <div>
+          <div class="section-tag">WEEKLY MACRO TREND · 毎週更新</div>
+          <h2>香港樓價八大指數綜合趨勢圖</h2>
+          <p class="panel-desc">綜合 CCL、CCL Mass、中小型單位、大型單位及四大分區（港島、九龍、新界東、新界西）於同一座標軸對比走勢；點擊圖例或下方指數卡可切換顯示。</p>
+        </div>
+        <div class="range-tabs" role="tablist" aria-label="時間範圍">
+          <button class="range-btn" data-range="3m" type="button">3 個月</button>
+          <button class="range-btn" data-range="6m" type="button">6 個月</button>
+          <button class="range-btn active" data-range="1y" type="button">1 年</button>
+          <button class="range-btn" data-range="3y" type="button">3 年</button>
+          <button class="range-btn" data-range="5y" type="button">5 年</button>
+        </div>
+      </div>
+
+      <div id="cclChart" class="ccl-chart" aria-label="香港樓價八大指數趨勢圖"></div>
+
+      <div id="indexCardsGrid" class="index-cards-grid"></div>
+    </section>
+
+    <!-- Section 2: Tsing Yi 24H 3+ Bedroom Listings (Horizontal Scroll Columns) -->
+    <section class="panel" id="listingsSection">
+      <div class="panel-header listings-header">
+        <div>
+          <div class="section-tag">TSING YI · 3+ BEDROOMS · PAST 24 HOURS</div>
+          <h2>青衣區三房以上二手樓盤（過去 24 小時更新 · 直欄式橫向瀏覽）</h2>
+          <p class="panel-desc">資料同步自 28Hse、中原地產及美聯物業。每欄以不同顏色區域劃分總價、實用呎數、實用每呎價及戶型（連工人房／儲物室／套房），並附第一張實景相片及釣魚盤／真盤評估。</p>
+        </div>
+        <div class="scroll-controls">
+          <span id="scrollProgress" class="scroll-hint">向右拉睇下一個樓盤 →</span>
+          <button id="scrollLeftBtn" class="icon-btn" type="button" aria-label="向左捲動">←</button>
+          <button id="scrollRightBtn" class="icon-btn" type="button" aria-label="向右捲動">→</button>
+        </div>
+      </div>
+
+      <!-- Filter Bar -->
+      <div class="filter-bar">
+        <div class="filter-group">
+          <span class="filter-label">來源網站</span>
+          <div class="pill-group" id="sourceFilters">
+            <button class="pill-btn active" data-source="all" type="button">全部來源</button>
+            <button class="pill-btn" data-source="28hse" type="button">28Hse</button>
+            <button class="pill-btn" data-source="centanet" type="button">中原地產</button>
+            <button class="pill-btn" data-source="midland" type="button">美聯物業</button>
+          </div>
+        </div>
+
+        <div class="filter-group">
+          <span class="filter-label">真盤篩選</span>
+          <div class="pill-group" id="authFilters">
+            <button class="pill-btn active" data-auth="all" type="button">全部盤源</button>
+            <button class="pill-btn" data-auth="genuine" type="button">只看真盤</button>
+            <button class="pill-btn" data-auth="caution" type="button">待核實</button>
+            <button class="pill-btn" data-auth="fishing" type="button">疑似釣魚盤</button>
+          </div>
+        </div>
+
+        <div class="filter-selects">
+          <select id="priceFilter" class="select-input" aria-label="總價區間">
+            <option value="all">總價：全部</option>
+            <option value="tier1">700萬以下</option>
+            <option value="tier2">700萬 – 900萬</option>
+            <option value="tier3">900萬 – 1,200萬</option>
+            <option value="tier4">1,200萬以上</option>
+          </select>
+          <select id="areaFilter" class="select-input" aria-label="實用呎數區間">
+            <option value="all">呎數：全部</option>
+            <option value="tier1">600呎以下</option>
+            <option value="tier2">600 – 750呎</option>
+            <option value="tier3">750 – 900呎</option>
+            <option value="tier4">900呎以上</option>
+          </select>
+          <select id="psfFilter" class="select-input" aria-label="實用每呎價區間">
+            <option value="all">每呎價：全部</option>
+            <option value="tier1">$11,500/呎以下</option>
+            <option value="tier2">$11,500 – $13,500/呎</option>
+            <option value="tier3">$13,500 – $15,500/呎</option>
+            <option value="tier4">$15,500/呎以上</option>
+          </select>
+          <select id="layoutFilter" class="select-input" aria-label="戶型及工人房">
+            <option value="all">戶型：全部 3 房+</option>
+            <option value="helper">只看明確連工人房</option>
+            <option value="storeroom">連儲物室 / 多用途房</option>
+            <option value="ensuite">三房套房</option>
+            <option value="4plus">四房或以上</option>
+          </select>
+          <select id="sortSelect" class="select-input" aria-label="排序方式">
+            <option value="newest">最新更新優先</option>
+            <option value="score_desc">真盤評分由高至低</option>
+            <option value="price_asc">總價由低至高</option>
+            <option value="psf_asc">實用呎價由低至高</option>
+            <option value="area_desc">實用面積由大至小</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Color Legend Strip -->
+      <div class="legend-strip">
+        <div class="legend-block">
+          <span class="legend-title">總價色帶：</span>
+          <span class="swatch" style="--sw:#047857;--sw-bg:#ECFDF5"><i></i>&lt;700萬</span>
+          <span class="swatch" style="--sw:#0369A1;--sw-bg:#F0F9FF"><i></i>700–900萬</span>
+          <span class="swatch" style="--sw:#B45309;--sw-bg:#FFFBEB"><i></i>900–1,200萬</span>
+          <span class="swatch" style="--sw:#BE123C;--sw-bg:#FFF1F2"><i></i>&gt;1,200萬</span>
+        </div>
+        <div class="legend-block">
+          <span class="legend-title">呎數色帶：</span>
+          <span class="swatch" style="--sw:#0F766E;--sw-bg:#F0FDFA"><i></i>&lt;600呎</span>
+          <span class="swatch" style="--sw:#4338CA;--sw-bg:#EEF2FF"><i></i>600–750呎</span>
+          <span class="swatch" style="--sw:#7E22CE;--sw-bg:#FAF5FF"><i></i>750–900呎</span>
+          <span class="swatch" style="--sw:#334155;--sw-bg:#F8FAFC"><i></i>&gt;900呎</span>
+        </div>
+        <div class="legend-block">
+          <span class="legend-title">呎價色帶：</span>
+          <span class="swatch" style="--sw:#15803D;--sw-bg:#F0FDF4"><i></i>&lt;$11.5k</span>
+          <span class="swatch" style="--sw:#1D4ED8;--sw-bg:#EFF6FF"><i></i>$11.5k–$13.5k</span>
+          <span class="swatch" style="--sw:#C2410C;--sw-bg:#FFF7ED"><i></i>$13.5k–$15.5k</span>
+          <span class="swatch" style="--sw:#B91C1C;--sw-bg:#FEF2F2"><i></i>&gt;$15.5k</span>
+        </div>
+        <div class="legend-block">
+          <span class="legend-title">戶型色帶：</span>
+          <span class="swatch" style="--sw:#6D28D9;--sw-bg:#F5F3FF"><i></i>連工人房</span>
+          <span class="swatch" style="--sw:#0E7490;--sw-bg:#ECFEFF"><i></i>連儲物/多用途房</span>
+          <span class="swatch" style="--sw:#9A3412;--sw-bg:#FFF7ED"><i></i>三房套</span>
+        </div>
+      </div>
+
+      <div class="results-meta">
+        <span id="filteredCountText">顯示 0 個樓盤</span>
+        <span id="sourceHealthText" class="source-health"></span>
+      </div>
+
+      <!-- Horizontal Scrollable Vertical Column Cards -->
+      <div id="listingsTrack" class="listings-track" tabindex="0" aria-label="青衣樓盤直欄橫向列表"></div>
+    </section>
+
+    <!-- Section 3: Authenticity Methodology & Tsing Yi Estate Benchmarks -->
+    <section class="bottom-grid">
+      <section class="panel">
+        <div class="section-tag">AUTHENTICITY SCORING · 真盤辨識模型</div>
+        <h3>如何分辨「釣魚盤」與「真盤」？</h3>
+        <ul class="rubric-list">
+          <li><strong>實盤編號與持牌核實 (+10 至 +15 分)：</strong>中原 / 美聯具獨立盤源編號（如 <code>FDC385</code>、<code>M350815337</code>），28Hse 則核查地產代理牌照號碼。</li>
+          <li><strong>跨平台交叉印證 (+12 分)：</strong>同一屋苑、實用面積相差 ≤10 呎且開價相差 ≤5% 同時出現在兩個以上平台，極大機會屬真盤。</li>
+          <li><strong>實景 VR / 影片 / 鎖匙盤 (+8 至 +10 分)：</strong>具備實景 360 VR、睇樓片、鎖匙盤或獨家代理標記。</li>
+          <li><strong>低於同屋苑中位呎價 20%+ 無合理解釋 (-35 分)：</strong>若非「銀主盤 / 凶宅 / 連租約 / 未補地價」，卻大幅低價兼配「最平 / 急讓 / 蝕讓 / 還價即成」等吸睛字眼，列為<strong>疑似釣魚盤</strong>。</li>
+          <li><strong>重複罐頭相或欠缺座數層數 (-12 至 -18 分)：</strong>使用重複圖片、無實景相或刻意隱藏座數與樓層均會扣分。</li>
+        </ul>
+      </section>
+
+      <section class="panel">
+        <div class="section-tag">TSING YI BENCHMARKS · 青衣三房參考呎價</div>
+        <h3>青衣主要屋苑三房實用呎價基準</h3>
+        <div class="table-wrap">
+          <table class="bench-table">
+            <thead>
+              <tr>
+                <th>屋苑</th>
+                <th>類別</th>
+                <th>基準實用呎價</th>
+                <th>樣本 / 來源</th>
+              </tr>
+            </thead>
+            <tbody id="benchmarksBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <footer class="footer container">
+    <span>數據來源：中原地產 CCL 官方數據、28Hse、中原地產網、美聯物業網 · 僅供睇樓參考，實際放盤詳情請以持牌代理及地產代理監管局 (EAA) 準則作準。</span>
+  </footer>
+
+  <script src="./app.js"></script>
+</body>
+</html>

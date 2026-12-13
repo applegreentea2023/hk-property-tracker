@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+public/thumbs/
+data/dashboard-data.json
+public/data/dashboard-data.json
