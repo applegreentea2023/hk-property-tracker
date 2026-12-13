@@ -772,6 +772,180 @@ def fetch_midland(ref_dt: datetime) -> tuple[list[dict[str, Any]], dict[str, Any
     return results, status
 
 
+def fetch_ricacorp(ref_dt: datetime) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """抓取利嘉閣過去 24 小時青衣區三房以上及實用 600 呎以上二手樓盤"""
+    results: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+    status = {"source": "ricacorp", "name": "利嘉閣", "ok": False, "rawScanned": 0, "matched24h": 0, "error": None}
+    cutoff = ref_dt - timedelta(hours=24)
+
+    try:
+        base_url = (
+            "https://www.ricacorp.com/zh-hk/property/list/buy/"
+            "%E9%9D%92%E8%A1%A3;roomFrom=3;saleableAreaFrom=600;orderby=overallDateModified%20desc"
+        )
+        for page in range(1, 5):
+            url = base_url if page == 1 else f"{base_url};page={page}"
+            resp = requests.get(url, headers=HEADERS, timeout=25)
+            resp.raise_for_status()
+
+            m_state = re.search(r'<script[^>]*type="application/json"[^>]*>(.*?)</script>', resp.text, re.S)
+            if not m_state:
+                raise RuntimeError("利嘉閣頁面未包含 TransferState 數據")
+
+            raw_json = (
+                m_state.group(1)
+                .replace("&q;", '"')
+                .replace("&a;", "&")
+                .replace("&l;", "<")
+                .replace("&g;", ">")
+                .replace("&s;", "'")
+            )
+            state = json.loads(raw_json)
+            posts = state.get("POSTS") or []
+            if not posts:
+                break
+
+            hit_older = False
+            for p in posts:
+                status["rawScanned"] += 1
+                ts_ms = p.get("overallDateModified")
+                if not ts_ms:
+                    continue
+                upd_dt = datetime.fromtimestamp(float(ts_ms) / 1000.0, HKT)
+                if upd_dt < cutoff:
+                    hit_older = True
+                    continue
+
+                bed = int(p.get("room") or 0)
+                area_raw = p.get("saleableArea")
+                if bed < 3 or not area_raw or float(area_raw) < MIN_SALEABLE_AREA:
+                    continue
+
+                post_no = str(p.get("postNo") or p.get("id") or "")
+                if not post_no or post_no in seen_ids:
+                    continue
+                seen_ids.add(post_no)
+
+                disp_hk = (p.get("displayTextHk") or p.get("displayText") or "").strip()
+                estate = normalize_estate(disp_hk)
+                suffix = disp_hk[len(estate):].strip() if disp_hk.startswith(estate) else ""
+                unit_parts = [
+                    part
+                    for part in [
+                        suffix,
+                        (p.get("floorZoneText") or "").strip(),
+                        (p.get("flatZoneTextHk") or p.get("flatZoneText") or "").strip(),
+                        (p.get("directionText") or "").strip(),
+                    ]
+                    if part
+                ]
+                unit_desc = " ".join(unit_parts)
+
+                is_unpaid = False
+                price_hkd = p.get("marketPrice")
+                if (not price_hkd or float(price_hkd) <= 0) and p.get("landPremiumPrice"):
+                    price_hkd = p.get("landPremiumPrice")
+                    is_unpaid = True
+
+                area_sqft = float(area_raw)
+                psf = round(float(p["unitPrice"])) if p.get("unitPrice") else (round(float(price_hkd) / area_sqft) if price_hkd else None)
+
+                attachments = p.get("attachments") or []
+                img_urls = [
+                    a.get("webCdnUrl")
+                    for a in attachments
+                    if isinstance(a, dict)
+                    and a.get("webCdnUrl")
+                    and (a.get("file") or {}).get("mimeType", "").startswith("image/")
+                ]
+                indoor_urls = [
+                    a.get("webCdnUrl")
+                    for a in attachments
+                    if isinstance(a, dict)
+                    and a.get("webCdnUrl")
+                    and "indoor" in (a.get("systemTags") or [])
+                ]
+                photo_url = p.get("thumbnail") or p.get("thumbnailDesktop") or (indoor_urls[0] if indoor_urls else (img_urls[0] if img_urls else ""))
+
+                alias = p.get("aliasV4") or p.get("alias") or ""
+                detail_url = (
+                    f"https://www.ricacorp.com/zh-hk/property/detail/{quote(alias, safe='-/')}"
+                    if alias
+                    else "https://www.ricacorp.com/zh-hk/property/list/buy/%E9%9D%92%E8%A1%A3"
+                )
+
+                raw_tags: list[str] = [str(t) for t in (p.get("postTags") or []) if t]
+                for tl in p.get("tagList") or []:
+                    if isinstance(tl, str):
+                        raw_tags.append(tl)
+                    elif isinstance(tl, dict) and tl.get("name"):
+                        raw_tags.append(str(tl["name"]))
+
+                slogans_raw = p.get("slogans")
+                slogan_texts: list[str] = []
+                if isinstance(slogans_raw, dict):
+                    for v in slogans_raw.values():
+                        if isinstance(v, str) and v.strip():
+                            slogan_texts.append(v.strip())
+                elif isinstance(slogans_raw, list):
+                    for v in slogans_raw:
+                        if isinstance(v, str) and v.strip():
+                            slogan_texts.append(v.strip())
+
+                tag_blob = " ".join(raw_tags + slogan_texts)
+                if "未補" in tag_blob or "綠表" in tag_blob or "居二" in tag_blob:
+                    is_unpaid = True
+
+                mins_ago = max(1, int((ref_dt - upd_dt).total_seconds() // 60))
+                rel_txt = f"{mins_ago} 分鐘前" if mins_ago < 60 else f"{mins_ago // 60} 小時前"
+
+                results.append({
+                    "id": f"ricacorp-{post_no}",
+                    "propId": post_no,
+                    "source": "ricacorp",
+                    "sourceName": "利嘉閣",
+                    "title": f"{disp_hk} {unit_desc}".strip() if not slogan_texts else f"{disp_hk} · {slogan_texts[0]}",
+                    "estateRaw": estate,
+                    "estate": estate,
+                    "unitDesc": unit_desc,
+                    "priceHkd": float(price_hkd) if price_hkd else None,
+                    "areaSqft": area_sqft,
+                    "psf": float(psf) if psf else None,
+                    "bedrooms": bed,
+                    "bathrooms": 2 if "套房" in tag_blob else None,
+                    "isUnpaidHos": is_unpaid,
+                    "photoUrl": photo_url,
+                    "fallbackPhotoUrl": img_urls[0] if img_urls else photo_url,
+                    "photoCount": max(len(img_urls), 1 if photo_url else 0),
+                    "detailUrl": detail_url,
+                    "agency": "利嘉閣地產",
+                    "grade": "獨家" if "獨家" in tag_blob else "",
+                    "refNo": post_no,
+                    "licenseNo": "C-002504",
+                    "hasVrOrVideo": bool(p.get("displayVrIcon") or p.get("displayPlayIcon") or "vr360" in tag_blob or "havervd" in tag_blob),
+                    "isSoleAgent": "獨家" in tag_blob,
+                    "hasKey": "有匙" in tag_blob or "鎖匙" in tag_blob,
+                    "updatedAt": upd_dt.isoformat(),
+                    "firstPublishedAt": None,
+                    "isNewWithin24h": True,
+                    "relTimeText": rel_txt,
+                    "rawTags": raw_tags,
+                    "description": " ".join(slogan_texts + raw_tags)[:500],
+                })
+
+            if hit_older or len(posts) < 10:
+                break
+            time.sleep(0.25)
+
+        status["ok"] = True
+        status["matched24h"] = len(results)
+    except Exception as exc:
+        status["error"] = str(exc)
+
+    return results, status
+
+
 def analyze_authenticity_and_enrich(listings: list[dict[str, Any]], ref_dt: datetime) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     """計算各屋苑基準呎價、交叉核對跨平台盤源，並評分分辨真盤與釣魚盤"""
     # 1. Build dynamic estate PSF benchmarks (private vs unpaid HOS separated)
@@ -868,7 +1042,7 @@ def analyze_authenticity_and_enrich(listings: list[dict[str, Any]], ref_dt: date
         reasons: list[dict[str, str]] = []
 
         # Positive signals
-        if item["source"] in ("centanet", "midland") and item.get("refNo"):
+        if item["source"] in ("centanet", "midland", "ricacorp") and item.get("refNo"):
             score += 15
             reasons.append({"type": "pro", "text": f"大行實盤編號核實 ({item['refNo']})"})
         elif item["source"] == "28hse" and item.get("licenseNo"):
@@ -1000,6 +1174,8 @@ def download_thumbnails(listings: list[dict[str, Any]]) -> int:
             referer = "https://hk.centanet.com/"
         elif src == "midland":
             referer = "https://www.midland.com.hk/"
+        elif src == "ricacorp":
+            referer = "https://www.ricacorp.com/"
 
         safe_id = re.sub(r"[^A-Za-z0-9_-]+", "_", item["id"])
         for url in urls:
@@ -1047,7 +1223,10 @@ def main() -> int:
     list_ml, st_ml = fetch_midland(ref_dt)
     print(f"  [美聯] ok={st_ml['ok']} scanned={st_ml['rawScanned']} matched24h_3bed={st_ml['matched24h']} err={st_ml['error']}")
 
-    combined = list_28 + list_ct + list_ml
+    list_rc, st_rc = fetch_ricacorp(ref_dt)
+    print(f"  [利嘉閣] ok={st_rc['ok']} scanned={st_rc['rawScanned']} matched24h_3bed={st_rc['matched24h']} err={st_rc['error']}")
+
+    combined = list_28 + list_ct + list_ml + list_rc
     enriched, benchmarks = analyze_authenticity_and_enrich(combined, ref_dt)
     thumbs_ok = download_thumbnails(enriched)
     print(f"  [縮圖] 已緩存 {thumbs_ok}/{len(enriched)} 張首圖至 {THUMBS_DIR}")
@@ -1073,7 +1252,7 @@ def main() -> int:
             "defaultEstates": ["灝景灣", "盈翠半島"],
             "scheduleHoursHkt": ["09:00", "18:00"],
             "medianPrivatePsf": median_psf,
-            "sources": [st_28, st_ct, st_ml],
+            "sources": [st_28, st_ct, st_ml, st_rc],
         },
         "indices": indices,
         "authenticityStats": auth_stats,

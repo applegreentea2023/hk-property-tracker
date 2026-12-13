@@ -14,7 +14,9 @@ const ALLOWED_IMG_HOSTS = [
   '.28hse.com',
   '.centanet.com',
   '.midland.com.hk',
+  '.ricacorp.com',
   'doc-lms.s3.ap-southeast-1.amazonaws.com',
+  'rcdrive.blob.core.windows.net',
 ];
 
 const MIME_TYPES = {
@@ -115,6 +117,8 @@ async function handleImageProxy(reqUrl, res) {
   if (parsed.hostname.includes('centanet')) referer = 'https://hk.centanet.com/';
   else if (parsed.hostname.includes('midland') || parsed.hostname.includes('amazonaws')) {
     referer = 'https://www.midland.com.hk/';
+  } else if (parsed.hostname.includes('ricacorp') || parsed.hostname.includes('rcdrive')) {
+    referer = 'https://www.ricacorp.com/';
   }
 
   try {
