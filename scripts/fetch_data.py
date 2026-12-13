@@ -1177,14 +1177,18 @@ def download_thumbnails(listings: list[dict[str, Any]]) -> int:
         elif src == "midland":
             referer = "https://www.midland.com.hk/"
         elif src == "ricacorp":
-            referer = "https://www.ricacorp.com/"
+            referer = ""
+
+        req_headers = {**HEADERS, "Accept": "image/webp,image/apng,image/*,*/*;q=0.8"}
+        if referer:
+            req_headers["Referer"] = referer
 
         safe_id = re.sub(r"[^A-Za-z0-9_-]+", "_", item["id"])
         for url in urls:
             try:
                 resp = requests.get(
                     url,
-                    headers={**HEADERS, "Referer": referer, "Accept": "image/webp,image/apng,image/*,*/*;q=0.8"},
+                    headers=req_headers,
                     timeout=15,
                 )
                 ctype = (resp.headers.get("Content-Type") or "").lower()

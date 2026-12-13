@@ -118,18 +118,17 @@ async function handleImageProxy(reqUrl, res) {
   else if (parsed.hostname.includes('midland') || parsed.hostname.includes('amazonaws')) {
     referer = 'https://www.midland.com.hk/';
   } else if (parsed.hostname.includes('ricacorp') || parsed.hostname.includes('rcdrive')) {
-    referer = 'https://www.ricacorp.com/';
+    referer = '';
   }
 
   try {
-    const upstream = await fetch(target, {
-      headers: {
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
-        Referer: referer,
-        Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
-      },
-    });
+    const reqHeaders = {
+      'User-Agent':
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+      Accept: 'image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
+    };
+    if (referer) reqHeaders.Referer = referer;
+    const upstream = await fetch(target, { headers: reqHeaders });
     if (!upstream.ok) {
       res.writeHead(upstream.status, { 'Content-Type': 'text/plain; charset=utf-8' });
       res.end('Upstream image error');
