@@ -1,31 +1,19 @@
-name: Update HK Property Data & Deploy Pages
+name: Manual Cloud Backup (Centaline & CCL Only)
 
+# 注意：由於 28Hse 及美聯物業會封鎖海外雲端機房 IP，
+# 日常 09:00 / 18:00 HKT 完整三網同步由本機排程 (scripts/sync_to_github.py --sync) 推送至 gh-pages。
+# 此 workflow 僅保留手動觸發作為緊急雲端備援（會覆寫 gh-pages 並僅含中原及八大指數）。
 on:
-  schedule:
-    # UTC 01:00 = 09:00 HKT, UTC 10:00 = 18:00 HKT
-    - cron: '0 1,10 * * *'
   workflow_dispatch:
-  push:
-    branches:
-      - main
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: false
+  contents: write
 
 jobs:
-  build-and-deploy:
+  backup-deploy:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Checkout repository
+      - name: Checkout main
         uses: actions/checkout@v4
 
       - name: Set up Python
@@ -36,20 +24,15 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements.txt
 
-      - name: Fetch latest HK property indices and Tsing Yi 24h listings
+      - name: Fetch CCL & Centanet data
         run: python scripts/fetch_data.py
 
       - name: Disable Jekyll processing
         run: touch public/.nojekyll
 
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
+      - name: Publish backup snapshot to gh-pages
+        uses: peaceiris/actions-gh-pages@v4
         with:
-          path: public
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./public
+          force_orphan: true
