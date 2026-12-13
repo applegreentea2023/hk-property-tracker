@@ -266,7 +266,8 @@ def sync_gh_pages() -> int:
         crt.raise_for_status()
 
     ensure_pages_gh_pages(hdrs)
-    append_log(f"同步完成 sha={commit_sha[:8]} files={len(files)} ({src_summary})")
+    b_resp = requests.post(f"https://api.github.com/repos/{OWNER}/{REPO}/pages/builds", headers=hdrs, timeout=20)
+    append_log(f"同步完成 sha={commit_sha[:8]} files={len(files)} ({src_summary}) pages_build={b_resp.status_code}")
     return 0
 
 
