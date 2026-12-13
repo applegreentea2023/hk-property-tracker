@@ -489,6 +489,50 @@ html, body {
   font-weight: 600;
 }
 
+.estate-filter-row {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-strong);
+}
+
+.estate-checkboxes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.estate-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.estate-check input {
+  accent-color: var(--accent);
+  cursor: pointer;
+  margin: 0;
+}
+
+.estate-check.checked {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: #065F46;
+}
+
 /* Legend Strip */
 .legend-strip {
   display: flex;

@@ -285,7 +285,14 @@ def update_main_repo() -> int:
 
     rels = [
         "README.md",
+        "requirements.txt",
+        ".gitignore",
+        "server.mjs",
+        "scripts/fetch_data.py",
         "scripts/sync_to_github.py",
+        "public/index.html",
+        "public/styles.css",
+        "public/app.js",
         ".github/workflows/update-and-deploy.yml",
     ]
     files = [(rel, (PROJECT_DIR / rel).read_bytes()) for rel in rels]
@@ -303,7 +310,7 @@ def update_main_repo() -> int:
         f"https://api.github.com/repos/{OWNER}/{REPO}/git/commits",
         headers=hdrs,
         json={
-            "message": "Switch Pages source to gh-pages for full 3-portal HK local sync",
+            "message": "Filter 600+ sqft and default estate checkboxes (Tierra Verde & Villa Esplanada)",
             "tree": t_resp.json()["sha"],
             "parents": [head_sha],
         },

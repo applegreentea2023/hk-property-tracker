@@ -26,6 +26,7 @@ DATA_DIR = BASE_DIR / "data"
 OUTPUT_PATH = DATA_DIR / "dashboard-data.json"
 PUBLIC_DATA_PATH = BASE_DIR / "public" / "data" / "dashboard-data.json"
 THUMBS_DIR = BASE_DIR / "public" / "thumbs"
+MIN_SALEABLE_AREA = 600.0
 
 HEADERS = {
     "User-Agent": (
@@ -381,6 +382,8 @@ def fetch_28hse(ref_dt: datetime) -> tuple[list[dict[str, Any]], dict[str, Any]]
                 # Saleable area & PSF
                 m_sa = re.search(r"實用面積:\s*([\d,]+)\s*呎", blk)
                 area_sqft = float(m_sa.group(1).replace(",", "")) if m_sa else None
+                if not area_sqft or area_sqft < MIN_SALEABLE_AREA:
+                    continue
                 m_psf = re.search(r"@([\d,]+)\s*元", blk)
                 psf = float(m_psf.group(1).replace(",", "")) if m_psf else None
 
@@ -525,6 +528,9 @@ def fetch_centanet(ref_dt: datetime) -> tuple[list[dict[str, Any]], dict[str, An
             m_bed = re.search(r"(\d+)\s*房", line2_raw)
             bed = int(m_bed.group(1)) if m_bed else int(x.get("bedroomCount") or 0)
             if bed < 3:
+                continue
+            raw_area = x.get("nSize") or (x.get("areaInfo") or {}).get("nSize")
+            if not raw_area or float(raw_area) < MIN_SALEABLE_AREA:
                 continue
             upd_dt = parse_centanet_dt(x.get("updateDate"))
             pub_dt = parse_centanet_dt(x.get("publishDate"))
@@ -700,6 +706,8 @@ def fetch_midland(ref_dt: datetime) -> tuple[list[dict[str, Any]], dict[str, Any
                     is_unpaid = True
 
                 area_sqft = x.get("net_area")
+                if not area_sqft or float(area_sqft) < MIN_SALEABLE_AREA:
+                    continue
                 psf = x.get("price_over_net_area")
                 if price_hkd and area_sqft and not psf:
                     psf = round(float(price_hkd) / float(area_sqft))
@@ -1061,6 +1069,8 @@ def main() -> int:
             "windowHours": 24,
             "district": "青衣",
             "minBedrooms": 3,
+            "minAreaSqft": int(MIN_SALEABLE_AREA),
+            "defaultEstates": ["灝景灣", "盈翠半島"],
             "scheduleHoursHkt": ["09:00", "18:00"],
             "medianPrivatePsf": median_psf,
             "sources": [st_28, st_ct, st_ml],

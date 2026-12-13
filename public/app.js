@@ -1,4 +1,6 @@
 const IS_LOCAL = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+const DEFAULT_ESTATES = ['灝景灣', '盈翠半島'];
+const MIN_AREA_SQFT = 600;
 
 let dashboardData = null;
 let cclChart = null;
@@ -13,6 +15,7 @@ const filters = {
   psf: 'all',
   layout: 'all',
   sort: 'newest',
+  estates: new Set(DEFAULT_ESTATES),
 };
 
 function escapeHtml(str) {
@@ -195,8 +198,11 @@ function renderChart(data) {
 
 function getFilteredListings() {
   if (!dashboardData) return [];
-  let list = dashboardData.listings.slice();
+  let list = dashboardData.listings.filter((x) => (x.areaSqft || 0) >= MIN_AREA_SQFT);
 
+  if (filters.estates) {
+    list = list.filter((x) => filters.estates.has(x.estate));
+  }
   if (filters.source !== 'all') {
     list = list.filter((x) => x.source === filters.source);
   }
@@ -240,11 +246,15 @@ function getFilteredListings() {
 function renderListings() {
   const track = document.getElementById('listingsTrack');
   const items = getFilteredListings();
+  const totalQualified = dashboardData.listings.filter((x) => (x.areaSqft || 0) >= MIN_AREA_SQFT).length;
+  const selectedText = filters.estates.size > 0 ? Array.from(filters.estates).join('、') : '未選任何屋苑';
   document.getElementById('filteredCountText').textContent =
-    `顯示 ${items.length} 個符合條件的青衣 3 房+ 樓盤（共 ${dashboardData.listings.length} 個 24 小時盤源）`;
+    `已選屋苑（${selectedText}）：顯示 ${items.length} 個 600 呎+ 樓盤（全青衣 600 呎+ 共 ${totalQualified} 盤）`;
 
   if (!items.length) {
-    track.innerHTML = `<div class="empty-state">目前篩選條件下沒有符合的 24 小時樓盤，請嘗試放寬條件或切換來源。</div>`;
+    track.innerHTML = filters.estates.size === 0
+      ? `<div class="empty-state">尚未剔選任何屋苑，請在上方「屋苑剔選」勾選屋苑或點擊「預設：灝景灣 + 盈翠半島」。</div>`
+      : `<div class="empty-state">目前篩選條件下沒有符合的 24 小時 600 呎+ 樓盤，請嘗試切換屋苑或放寬條件。</div>`;
     return;
   }
 
@@ -371,7 +381,79 @@ function renderBenchmarks(data) {
     .join('');
 }
 
+function syncPresetButtons(allEstates) {
+  const defBtn = document.getElementById('presetDefaultEstates');
+  const allBtn = document.getElementById('presetAllEstates');
+  const isDefault =
+    filters.estates.size === DEFAULT_ESTATES.length &&
+    DEFAULT_ESTATES.every((e) => filters.estates.has(e));
+  const isAll = allEstates.length > 0 && allEstates.every((e) => filters.estates.has(e));
+  defBtn.classList.toggle('active', isDefault);
+  allBtn.classList.toggle('active', isAll);
+}
+
+function renderEstateCheckboxes(data) {
+  const box = document.getElementById('estateCheckboxes');
+  const counts = {};
+  data.listings
+    .filter((x) => (x.areaSqft || 0) >= MIN_AREA_SQFT)
+    .forEach((x) => {
+      counts[x.estate] = (counts[x.estate] || 0) + 1;
+    });
+
+  const others = Object.keys(counts)
+    .filter((e) => !DEFAULT_ESTATES.includes(e))
+    .sort((a, b) => counts[b] - counts[a]);
+  const ordered = [...DEFAULT_ESTATES, ...others];
+
+  box.innerHTML = ordered
+    .map((est) => {
+      const checked = filters.estates.has(est);
+      const cnt = counts[est] || 0;
+      return `
+        <label class="estate-check ${checked ? 'checked' : ''}">
+          <input type="checkbox" value="${escapeHtml(est)}" ${checked ? 'checked' : ''} />
+          <span>${escapeHtml(est)} (${cnt})</span>
+        </label>
+      `;
+    })
+    .join('');
+
+  box.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+    cb.addEventListener('change', () => {
+      if (cb.checked) filters.estates.add(cb.value);
+      else filters.estates.delete(cb.value);
+      cb.closest('.estate-check').classList.toggle('checked', cb.checked);
+      syncPresetButtons(ordered);
+      renderListings();
+    });
+  });
+
+  syncPresetButtons(ordered);
+}
+
 function setupInteractions() {
+  document.getElementById('presetDefaultEstates').addEventListener('click', () => {
+    filters.estates = new Set(DEFAULT_ESTATES);
+    if (dashboardData) {
+      renderEstateCheckboxes(dashboardData);
+      renderListings();
+    }
+  });
+
+  document.getElementById('presetAllEstates').addEventListener('click', () => {
+    if (!dashboardData) return;
+    const all = new Set(
+      dashboardData.listings
+        .filter((x) => (x.areaSqft || 0) >= MIN_AREA_SQFT)
+        .map((x) => x.estate)
+    );
+    DEFAULT_ESTATES.forEach((e) => all.add(e));
+    filters.estates = all;
+    renderEstateCheckboxes(dashboardData);
+    renderListings();
+  });
+
   // Range tabs
   document.querySelectorAll('.range-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -492,6 +574,7 @@ function renderAll(data) {
   renderKpis(data);
   renderIndexCards(data);
   renderChart(data);
+  renderEstateCheckboxes(data);
   renderListings();
   renderBenchmarks(data);
 }

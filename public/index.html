@@ -14,8 +14,8 @@
   <header class="topbar">
     <div class="container topbar-inner">
       <div class="brand">
-        <div class="brand-kicker">HK PROPERTY MONITOR · TSING YI 3+ BEDROOMS</div>
-        <h1>香港樓價八大指數 &amp; 青衣三房以上 24 小時實盤空間</h1>
+        <div class="brand-kicker">HK PROPERTY MONITOR · TSING YI 3+ BEDROOMS · 600+ SQ.FT.</div>
+        <h1>香港樓價八大指數 &amp; 青衣三房 600 呎以上 24 小時實盤空間</h1>
       </div>
       <div class="topbar-actions">
         <div class="schedule-pill">
@@ -100,9 +100,9 @@
     <section class="panel" id="listingsSection">
       <div class="panel-header listings-header">
         <div>
-          <div class="section-tag">TSING YI · 3+ BEDROOMS · PAST 24 HOURS</div>
-          <h2>青衣區三房以上二手樓盤（過去 24 小時更新 · 直欄式橫向瀏覽）</h2>
-          <p class="panel-desc">資料同步自 28Hse、中原地產及美聯物業。每欄以不同顏色區域劃分總價、實用呎數、實用每呎價及戶型（連工人房／儲物室／套房），並附第一張實景相片及釣魚盤／真盤評估。</p>
+          <div class="section-tag">TSING YI · 3+ BEDROOMS · 600+ SQ.FT. · PAST 24 HOURS</div>
+          <h2>青衣區三房 600 實用呎以上二手樓盤（預設：灝景灣、盈翠半島）</h2>
+          <p class="panel-desc">只收錄 28Hse、中原地產及美聯物業過去 24 小時內更新的三房以上及實用 600 呎以上單位，預設剔選灝景灣及盈翠半島。每欄分開顏色顯示總價、實用呎數、每呎價及戶型（是否連工人房），並附首張實景相片及釣魚盤／真盤評估。</p>
         </div>
         <div class="scroll-controls">
           <span id="scrollProgress" class="scroll-hint">向右拉睇下一個樓盤 →</span>
@@ -142,8 +142,7 @@
             <option value="tier4">1,200萬以上</option>
           </select>
           <select id="areaFilter" class="select-input" aria-label="實用呎數區間">
-            <option value="all">呎數：全部</option>
-            <option value="tier1">600呎以下</option>
+            <option value="all">呎數：全部 (600呎以上)</option>
             <option value="tier2">600 – 750呎</option>
             <option value="tier3">750 – 900呎</option>
             <option value="tier4">900呎以上</option>
@@ -170,6 +169,13 @@
             <option value="area_desc">實用面積由大至小</option>
           </select>
         </div>
+
+        <div class="estate-filter-row">
+          <span class="filter-label">屋苑剔選</span>
+          <button id="presetDefaultEstates" class="pill-btn active" type="button">預設：灝景灣 + 盈翠半島</button>
+          <button id="presetAllEstates" class="pill-btn" type="button">全部 600呎+ 屋苑</button>
+          <div id="estateCheckboxes" class="estate-checkboxes"></div>
+        </div>
       </div>
 
       <!-- Color Legend Strip -->
@@ -183,7 +189,6 @@
         </div>
         <div class="legend-block">
           <span class="legend-title">呎數色帶：</span>
-          <span class="swatch" style="--sw:#0F766E;--sw-bg:#F0FDFA"><i></i>&lt;600呎</span>
           <span class="swatch" style="--sw:#4338CA;--sw-bg:#EEF2FF"><i></i>600–750呎</span>
           <span class="swatch" style="--sw:#7E22CE;--sw-bg:#FAF5FF"><i></i>750–900呎</span>
           <span class="swatch" style="--sw:#334155;--sw-bg:#F8FAFC"><i></i>&gt;900呎</span>
