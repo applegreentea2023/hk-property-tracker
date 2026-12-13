@@ -866,7 +866,9 @@ def fetch_ricacorp(ref_dt: datetime) -> tuple[list[dict[str, Any]], dict[str, An
                     and a.get("webCdnUrl")
                     and "indoor" in (a.get("systemTags") or [])
                 ]
-                photo_url = p.get("thumbnail") or p.get("thumbnailDesktop") or (indoor_urls[0] if indoor_urls else (img_urls[0] if img_urls else ""))
+                raw_photo = p.get("thumbnail") or p.get("thumbnailDesktop") or (indoor_urls[0] if indoor_urls else (img_urls[0] if img_urls else ""))
+                photo_url = f"{raw_photo}?width=640" if ("resourcecdn.ricacorp.com" in raw_photo and "?" not in raw_photo) else raw_photo
+                fallback_photo = img_urls[0] if img_urls else raw_photo
 
                 alias = p.get("aliasV4") or p.get("alias") or ""
                 detail_url = (
@@ -916,7 +918,7 @@ def fetch_ricacorp(ref_dt: datetime) -> tuple[list[dict[str, Any]], dict[str, An
                     "bathrooms": 2 if "套房" in tag_blob else None,
                     "isUnpaidHos": is_unpaid,
                     "photoUrl": photo_url,
-                    "fallbackPhotoUrl": img_urls[0] if img_urls else photo_url,
+                    "fallbackPhotoUrl": fallback_photo,
                     "photoCount": max(len(img_urls), 1 if photo_url else 0),
                     "detailUrl": detail_url,
                     "agency": "利嘉閣地產",
